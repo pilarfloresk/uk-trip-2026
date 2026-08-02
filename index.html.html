@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Viaje al sudoeste de Inglaterra · Mapa interactivo V5</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+html,body,#map{height:100%;margin:0;font-family:Arial,Helvetica,sans-serif}
+#map{background:#e8edf2}
+.sidebar{position:absolute;z-index:1100;top:10px;right:10px;width:380px;max-height:92vh;overflow:auto;background:rgba(255,255,255,.97);border-radius:14px;box-shadow:0 4px 22px #0004;padding:14px}
+.sidebar h1{font-size:18px;margin:0 0 6px}.sidebar h2{font-size:14px;margin:14px 0 6px}.small{font-size:11px;color:#555;line-height:1.35}
+.daybtn{border:1px solid #bbb;background:#fff;border-radius:14px;padding:5px 8px;margin:2px;cursor:pointer;font-size:11px}.daybtn.active{background:#1f4e79;color:#fff;border-color:#1f4e79}
+table{width:100%;border-collapse:collapse;font-size:11px}td,th{padding:5px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}
+.icon{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 6px #0006;font-size:17px}
+.sleep{background:#2563eb;color:#fff}.primary{background:#f59e0b;color:#fff}.optional{background:#f4d9a5;color:#7c5b20;opacity:.82}.food{background:#dc2626;color:#fff}.routeDot{background:#334155;color:#fff}
+.popupimg{width:260px;height:135px;object-fit:cover;border-radius:8px;margin:6px 0;background:#eee}
+.popupTitle{font-size:14px;font-weight:bold}.tag{display:inline-block;background:#eef2f7;border-radius:10px;padding:2px 6px;margin:2px;font-size:10px}
+.legend{background:#fff;padding:9px;border-radius:10px;box-shadow:0 2px 10px #0003;font-size:11px;line-height:1.55}
+@media(max-width:720px){.sidebar{width:calc(100% - 34px);max-height:38vh;top:auto;bottom:8px}.leaflet-control-layers{max-height:34vh;overflow:auto}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="sidebar">
+<h1>Ruta final · 2–15 agosto</h1>
+<div class="small">Pulsa una fecha para ver solo esa etapa. Las actividades pálidas son <b>opcionales, solo si hay tiempo</b>. Las rutas se calculan por carreteras reales mediante OpenStreetMap/OSRM.</div>
+<h2>Filtro por fecha</h2><div id="dayButtons"></div>
+<h2>Alojamientos confirmados</h2><table id="stayTable"></table>
+<h2>Traslados</h2><table id="routeTable"></table>
+<div class="small" style="margin-top:8px">Las estimaciones de verano añaden margen sobre el tiempo sin tráfico. Comprueba tráfico, obras, mareas y horarios el mismo día.</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DATA = {"stays": [{"day": "2 ago", "name": "Swanage", "hotel": "Alojamiento en Swanage", "lat": 50.6083, "lon": -1.9594, "nights": "1 noche"}, {"day": "3–5 ago", "name": "Dartmouth", "hotel": "Eight Bells · South Embankment, Dartmouth, Devon TQ6 9BB", "lat": 50.3507, "lon": -3.578, "nights": "2 noches"}, {"day": "5–9 ago", "name": "St Ives", "hotel": "Rivendell Guest House · 7 Porthminster Terrace, St Ives TR26 2DQ", "lat": 50.2109, "lon": -5.4801, "nights": "4 noches"}, {"day": "9–11 ago", "name": "Little Petherick / Padstow", "hotel": "The Old Mill House · Little Petherick, Wadebridge PL27 7QT", "lat": 50.5097, "lon": -4.9626, "nights": "2 noches"}, {"day": "11–13 ago", "name": "Lynton", "hotel": "West Lyn Farm Bed & Breakfast · West Lyn Farm, Lynton", "lat": 51.2208, "lon": -3.849, "nights": "2 noches"}, {"day": "13–15 ago", "name": "Lymington / New Forest", "hotel": "The Knightwood Oak · Lymington / New Forest", "lat": 50.8235, "lon": -1.5765, "nights": "2 noches"}], "activities": [{"day": "3 ago", "name": "Corfe Castle", "lat": 50.6395, "lon": -2.0566, "kind": "primary", "icon": "🏰", "note": "Parada principal desde Swanage. Pueblo y ruinas.", "parking": "West Street car park / Castle car park", "sunset": ""}, {"day": "3 ago", "name": "Lulworth Cove", "lat": 50.6187, "lon": -2.2472, "kind": "primary", "icon": "🌊", "note": "Cala y paseo corto. Controlar el tiempo para llegar pronto a Dartmouth.", "parking": "Lulworth Cove car park", "sunset": ""}, {"day": "3 ago", "name": "Durdle Door", "lat": 50.6212, "lon": -2.2767, "kind": "primary", "icon": "⭐", "note": "Mirador y bajada opcional a la playa.", "parking": "Durdle Door Holiday Park car park", "sunset": ""}, {"day": "3 ago", "name": "Lyme Regis", "lat": 50.726, "lon": -2.9366, "kind": "optional", "icon": "◌", "note": "Solo si vais bien de tiempo: paseo por The Cobb.", "parking": "Holmbush / Charmouth Road car parks", "sunset": ""}, {"day": "3 ago", "name": "West Bay", "lat": 50.7114, "lon": -2.762, "kind": "optional", "icon": "◌", "note": "Opcional: acantilados dorados, 30–40 min.", "parking": "West Bay Road car park", "sunset": ""}, {"day": "4 ago", "name": "Dartmouth waterfront y Bayard's Cove", "lat": 50.35, "lon": -3.579, "kind": "primary", "icon": "⚓", "note": "Paseo desde el alojamiento; ideal temprano o al atardecer.", "parking": "No hace falta coche desde Eight Bells", "sunset": "South Embankment / Bayard's Cove"}, {"day": "4 ago", "name": "Dartmouth Castle + Sugary Cove", "lat": 50.342, "lon": -3.5655, "kind": "primary", "icon": "🏰", "note": "Paseo costero corto o barco desde Dartmouth.", "parking": "Dartmouth Castle parking limitado", "sunset": ""}, {"day": "4 ago", "name": "Kingswear", "lat": 50.3485, "lon": -3.572, "kind": "optional", "icon": "◌", "note": "Cruzar en ferry si sobra tiempo.", "parking": "Mejor cruzar sin coche", "sunset": "Vistas hacia Dartmouth"}, {"day": "4 ago", "name": "Salcombe", "lat": 50.2371, "lon": -3.7682, "kind": "optional", "icon": "◌", "note": "Bonito, pero añade conducción; mantener opcional.", "parking": "Shadycombe Creek car park", "sunset": ""}, {"day": "5–9 ago", "name": "St Ives + Tate + puerto", "lat": 50.2149, "lon": -5.4818, "kind": "primary", "icon": "🎨", "note": "Centro, galerías y puerto. Moverse a pie desde Rivendell.", "parking": "Dejar el coche en el alojamiento o Park & Ride", "sunset": "Porthmeor Beach"}, {"day": "5–9 ago", "name": "St Michael's Mount", "lat": 50.116, "lon": -5.477, "kind": "primary", "icon": "🏰", "note": "Comprobar mareas y reservar acceso si procede.", "parking": "Marazion Station / Folly Field", "sunset": "Marazion beach"}, {"day": "5–9 ago", "name": "Mousehole", "lat": 50.083, "lon": -5.538, "kind": "primary", "icon": "⚓", "note": "Pueblo pesquero pequeño; combinar con Penzance/Marazion.", "parking": "North Quay / fuera del centro", "sunset": "Puerto"}, {"day": "5–9 ago", "name": "Minack Theatre", "lat": 50.0419, "lon": -5.651, "kind": "primary", "icon": "🎭", "note": "Reservar entrada. Vistas excepcionales.", "parking": "Parking propio con entrada", "sunset": "Porthcurno cliffs"}, {"day": "5–9 ago", "name": "Kynance Cove", "lat": 49.969, "lon": -5.2317, "kind": "primary", "icon": "🌊", "note": "Ir temprano; revisar marea para disfrutar las calas.", "parking": "National Trust Kynance Cove", "sunset": ""}, {"day": "5–9 ago", "name": "Land's End", "lat": 50.066, "lon": -5.7147, "kind": "optional", "icon": "◌", "note": "Opcional; menos interesante que Minack/Kynance.", "parking": "Land's End visitor car park", "sunset": "Muy buen atardecer"}, {"day": "5–9 ago", "name": "Godrevy / Gwithian", "lat": 50.2303, "lon": -5.3875, "kind": "optional", "icon": "◌", "note": "Opcional: playa larga, faro y paseo.", "parking": "National Trust Godrevy", "sunset": "Excelente"}, {"day": "9–11 ago", "name": "Padstow Harbour", "lat": 50.5412, "lon": -4.9378, "kind": "primary", "icon": "⚓", "note": "Puerto, tiendas y paseo. Desde Little Petherick.", "parking": "Railway car park o The Lawns", "sunset": "Camel Estuary"}, {"day": "9–11 ago", "name": "Camel Trail", "lat": 50.5405, "lon": -4.936, "kind": "primary", "icon": "🚲", "note": "Tramo llano y sin tráfico; alquilar bici en Padstow/Wadebridge.", "parking": "Railway car park", "sunset": ""}, {"day": "9–11 ago", "name": "Port Isaac", "lat": 50.5928, "lon": -4.8307, "kind": "primary", "icon": "⭐", "note": "Pueblo pesquero; aparcar arriba y bajar andando.", "parking": "Main car park al sur del pueblo", "sunset": "Puerto"}, {"day": "9–11 ago", "name": "Tintagel Castle", "lat": 50.6673, "lon": -4.759, "kind": "primary", "icon": "🏰", "note": "Reservar franja. Acantilados y puente.", "parking": "King Arthur's car park / village car parks", "sunset": "Acantilados"}, {"day": "9–11 ago", "name": "Boscastle", "lat": 50.684, "lon": -4.692, "kind": "optional", "icon": "◌", "note": "Opcional tras Tintagel si queda tiempo.", "parking": "Cobweb car park", "sunset": "Puerto natural"}, {"day": "11–13 ago", "name": "Lynton y Lynmouth", "lat": 51.229, "lon": -3.832, "kind": "primary", "icon": "🚞", "note": "Funicular, pueblos y paseo junto al East Lyn.", "parking": "Cross Street / Bottom Meadow", "sunset": "North Walk"}, {"day": "11–13 ago", "name": "Valley of Rocks", "lat": 51.2377, "lon": -3.8417, "kind": "primary", "icon": "🥾", "note": "Ruta corta y espectacular desde Lynton.", "parking": "Valley of Rocks car park", "sunset": "Excelente"}, {"day": "11–13 ago", "name": "Watersmeet", "lat": 51.2141, "lon": -3.7885, "kind": "primary", "icon": "🌿", "note": "Paseo boscoso junto al río.", "parking": "National Trust Watersmeet", "sunset": ""}, {"day": "11–13 ago", "name": "Dunster", "lat": 51.1841, "lon": -3.4441, "kind": "optional", "icon": "◌", "note": "Opcional: pueblo medieval y castillo.", "parking": "Dunster Steep car park", "sunset": ""}, {"day": "11–13 ago", "name": "Porlock Weir", "lat": 51.2195, "lon": -3.6284, "kind": "optional", "icon": "◌", "note": "Opcional, especialmente si vais hacia Dunster.", "parking": "Porlock Weir car park", "sunset": "Puerto"}, {"day": "13–15 ago", "name": "Lymington Quay", "lat": 50.7584, "lon": -1.5423, "kind": "primary", "icon": "⚓", "note": "Paseo por el puerto y High Street.", "parking": "Bath Road car park", "sunset": "Sea wall"}, {"day": "13–15 ago", "name": "Beaulieu", "lat": 50.8207, "lon": -1.576, "kind": "primary", "icon": "🌿", "note": "Pueblo y paseo fluvial; museo opcional.", "parking": "Beaulieu visitor parking", "sunset": ""}, {"day": "13–15 ago", "name": "Brockenhurst", "lat": 50.8195, "lon": -1.573, "kind": "primary", "icon": "🐴", "note": "Ponis y senderos del New Forest.", "parking": "Brockenhurst village / Forestry England car parks", "sunset": "Bolderwood / heathland"}, {"day": "13–15 ago", "name": "Hurst Castle / Keyhaven", "lat": 50.7277, "lon": -1.5502, "kind": "optional", "icon": "◌", "note": "Opcional: paseo largo o ferry según horario.", "parking": "Keyhaven car park", "sunset": "Hurst Spit"}], "restaurants": [{"day": "2 ago", "name": "Swanage: pub o pescado junto al puerto", "lat": 50.608, "lon": -1.958, "note": "Elegir según horario de llegada; reservar no suele ser necesario para algo informal."}, {"day": "3–5 ago", "name": "Dartmouth: The Seahorse / Rockfish / cafés del waterfront", "lat": 50.351, "lon": -3.578, "note": "Reservar para cenar en agosto."}, {"day": "5–9 ago", "name": "St Ives: Porthmeor Beach Café", "lat": 50.2148, "lon": -5.4865, "note": "Muy buena ubicación para el atardecer; reservar."}, {"day": "5–9 ago", "name": "St Ives: opciones del puerto", "lat": 50.2144, "lon": -5.4804, "note": "Muchísima demanda en agosto; reservar la cena."}, {"day": "9–11 ago", "name": "Old Mill Bistro", "lat": 50.5097, "lon": -4.9626, "note": "Está en el propio alojamiento de Little Petherick."}, {"day": "9–11 ago", "name": "Padstow harbour: seafood / cafés", "lat": 50.541, "lon": -4.938, "note": "Reservar para locales conocidos; para comer informal hay más flexibilidad."}, {"day": "11–13 ago", "name": "Lynton/Lynmouth: pubs y cafés", "lat": 51.229, "lon": -3.8325, "note": "Revisar cierre de cocina temprano."}, {"day": "13–15 ago", "name": "Lymington High Street / Quay", "lat": 50.7583, "lon": -1.542, "note": "Buenas opciones de pub y pescado; reservar sábado."}], "routes": [{"label": "3 ago · Swanage → Dartmouth", "summer": "Con visitas: día completo; salida final desde Durdle/Lulworth hacia Dartmouth ≈ 2h30–3h15 en verano", "coords": [[-1.9594, 50.6083], [-2.0566, 50.6395], [-2.2472, 50.6187], [-2.2767, 50.6212], [-3.578, 50.3507]]}, {"label": "5 ago · Dartmouth → St Ives", "summer": "≈ 2h45–3h30 en verano, sin paradas largas", "coords": [[-3.578, 50.3507], [-4.1427, 50.3755], [-4.739, 50.441], [-5.4801, 50.2109]]}, {"label": "9 ago · St Ives → Little Petherick", "summer": "≈ 1h15–1h45 en verano", "coords": [[-5.4801, 50.2109], [-5.036, 50.415], [-4.9626, 50.5097]]}, {"label": "11 ago · Little Petherick → Lynton", "summer": "≈ 2h30–3h15 en verano por A39", "coords": [[-4.9626, 50.5097], [-4.541, 50.828], [-4.206, 51.016], [-3.849, 51.2208]]}, {"label": "13 ago · Lynton → Lymington", "summer": "≈ 3h15–4h15 en verano; es el traslado más largo", "coords": [[-3.849, 51.2208], [-3.005, 51.013], [-2.353, 50.807], [-1.5765, 50.8235]]}, {"label": "15 ago · Lymington → Bournemouth", "summer": "≈ 40–60 min en verano, según tráfico", "coords": [[-1.5765, 50.8235], [-1.8808, 50.7192]]}]};
+const map=L.map('map',{zoomControl:true}).setView([50.65,-3.7],8);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+
+const layers={
+ stays:L.layerGroup().addTo(map),
+ primary:L.layerGroup().addTo(map),
+ optional:L.layerGroup().addTo(map),
+ food:L.layerGroup(),
+ routes:L.layerGroup().addTo(map)
+};
+const allItems=[];
+
+function icon(cls,emoji){return L.divIcon({className:'',html:`<div class="icon ${cls}">${emoji}</div>`,iconSize:[32,32],iconAnchor:[16,16],popupAnchor:[0,-15]})}
+function gmaps(name,lat,lon){return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name+' '+lat+','+lon)}`}
+function photo(name){return `https://loremflickr.com/520/270/${encodeURIComponent(name+',England,travel')}`}
+
+DATA.stays.forEach(s=>{
+ const m=L.marker([s.lat,s.lon],{icon:icon('sleep','🛏️')}).bindPopup(
+ `<div class="popupTitle">🛏️ ${s.name}</div><div class="tag">${s.day}</div><div class="tag">${s.nights}</div><br><b>${s.hotel}</b><br><a target="_blank" href="${gmaps(s.hotel,s.lat,s.lon)}">Abrir ubicación</a>`);
+ m.addTo(layers.stays); allItems.push({day:s.day,marker:m,layer:layers.stays});
+});
+
+DATA.activities.forEach(a=>{
+ const cls=a.kind==='primary'?'primary':'optional', lyr=a.kind==='primary'?layers.primary:layers.optional;
+ const label=a.kind==='primary'?'Actividad principal':'Opcional si hay tiempo';
+ const img=`<img class="popupimg" loading="lazy" src="${photo(a.name)}" alt="${a.name}" onerror="this.style.display='none'">`;
+ const m=L.marker([a.lat,a.lon],{icon:icon(cls,a.icon)}).bindPopup(
+ `<div class="popupTitle">${a.icon} ${a.name}</div>${img}<div class="tag">${a.day}</div><div class="tag">${label}</div><p>${a.note}</p><b>🅿️ Aparcamiento:</b> ${a.parking||'Consultar'}${a.sunset?`<br><b>🌅 Atardecer:</b> ${a.sunset}`:''}<br><a target="_blank" href="${gmaps(a.name,a.lat,a.lon)}">Abrir en Google Maps</a>`,
+ {maxWidth:280});
+ m.addTo(lyr); allItems.push({day:a.day,marker:m,layer:lyr});
+});
+
+DATA.restaurants.forEach(r=>{
+ const m=L.marker([r.lat,r.lon],{icon:icon('food','🍴')}).bindPopup(
+ `<div class="popupTitle">🍴 ${r.name}</div><div class="tag">${r.day}</div><p>${r.note}</p><a target="_blank" href="${gmaps(r.name,r.lat,r.lon)}">Buscar en Google Maps</a>`);
+ m.addTo(layers.food); allItems.push({day:r.day,marker:m,layer:layers.food});
+});
+
+const routeColors=['#2563eb','#7c3aed','#db2777','#ea580c','#16a34a','#0f766e'];
+async function drawRoute(r,i){
+ const str=r.coords.map(c=>c.join(',')).join(';');
+ const url=`https://router.project-osrm.org/route/v1/driving/${str}?overview=full&geometries=geojson&steps=false`;
+ try{
+  const res=await fetch(url), d=await res.json(); if(!d.routes?.[0]) throw 0;
+  const rr=d.routes[0], pts=rr.geometry.coordinates.map(c=>[c[1],c[0]]);
+  const mins=Math.round(rr.duration/60), h=Math.floor(mins/60), mm=mins%60, km=Math.round(rr.distance/1000);
+  L.polyline(pts,{color:routeColors[i%routeColors.length],weight:5,opacity:.82})
+   .bindPopup(`<b>🚗 ${r.label}</b><br>OSRM sin tráfico: ${km} km · ${h}h ${mm}min<br><b>Margen de verano:</b> ${r.summer}`)
+   .addTo(layers.routes);
+ }catch(e){
+  L.polyline(r.coords.map(c=>[c[1],c[0]]),{color:routeColors[i%routeColors.length],weight:4,dashArray:'6 7'})
+   .bindPopup(`<b>🚗 ${r.label}</b><br>${r.summer}<br><i>Trazado de respaldo</i>`).addTo(layers.routes);
+ }
+}
+DATA.routes.forEach(drawRoute);
+
+L.control.layers(null,{
+ '🛏️ Alojamientos confirmados':layers.stays,
+ '⭐ Actividades principales':layers.primary,
+ '◌ Opcionales si hay tiempo':layers.optional,
+ '🍴 Restaurantes / comida':layers.food,
+ '🚗 Rutas reales':layers.routes
+},{collapsed:false}).addTo(map);
+
+const legend=L.control({position:'bottomleft'});legend.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<b>Leyenda</b><br>🔵 alojamiento<br>🟠 actividad principal<br>🟡 pálido = opcional<br>🔴 comida<br>━━ ruta real';return d};legend.addTo(map);
+
+const days=['Todo','2 ago','3 ago','3–5 ago','4 ago','5 ago','5–9 ago','9 ago','9–11 ago','11 ago','11–13 ago','13 ago','13–15 ago','15 ago'];
+const db=document.getElementById('dayButtons');
+function matches(itemDay,filter){
+ if(filter==='Todo') return true;
+ if(itemDay===filter) return true;
+ const fnum=parseInt(filter), inum=parseInt(itemDay);
+ if(!isNaN(fnum) && itemDay.includes('–')){
+   const [a,b]=itemDay.match(/\d+/g).map(Number); return fnum>=a&&fnum<=b;
+ }
+ return false;
+}
+function filterDay(day){
+ document.querySelectorAll('.daybtn').forEach(b=>b.classList.toggle('active',b.dataset.day===day));
+ allItems.forEach(x=>{
+  const visible=matches(x.day,day);
+  if(visible){if(!map.hasLayer(x.marker))x.marker.addTo(x.layer)}
+  else{x.layer.removeLayer(x.marker)}
+ });
+ if(day==='Todo'){Object.values(layers).forEach(l=>{if(!map.hasLayer(l))map.addLayer(l)})}
+}
+days.forEach((d,i)=>{const b=document.createElement('button');b.className='daybtn'+(i===0?' active':'');b.dataset.day=d;b.textContent=d;b.onclick=()=>filterDay(d);db.appendChild(b)});
+
+document.getElementById('stayTable').innerHTML='<tr><th>Fechas</th><th>Base / alojamiento</th></tr>'+DATA.stays.map(s=>`<tr><td>${s.day}</td><td><b>${s.name}</b><br>${s.hotel}</td></tr>`).join('');
+document.getElementById('routeTable').innerHTML='<tr><th>Etapa</th><th>Verano</th></tr>'+DATA.routes.map(r=>`<tr><td>${r.label}</td><td>${r.summer}</td></tr>`).join('');
+map.fitBounds(DATA.stays.map(s=>[s.lat,s.lon]),{padding:[40,430]});
+</script>
+</body></html>
